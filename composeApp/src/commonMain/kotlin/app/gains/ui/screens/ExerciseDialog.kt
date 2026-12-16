@@ -208,8 +208,9 @@ internal fun ExerciseDialog(
 private fun Exercise.credits(): Map<MuscleGroup, Credit> =
     muscleGroups.associate { it.group to if (it.weight >= 1.0) Credit.PRIMARY else Credit.SECONDARY }
 
+/** A line on what logging as this means: "Time held". */
 @Composable
-private fun Modality.loggingHint(): String = stringResource(when (this) {
+internal fun Modality.loggingHint(): String = stringResource(when (this) {
     Modality.WEIGHTED -> Res.string.logged_as_weighted
     Modality.BODYWEIGHT -> Res.string.logged_as_bodyweight
     Modality.ISOMETRIC -> Res.string.logged_as_isometric
