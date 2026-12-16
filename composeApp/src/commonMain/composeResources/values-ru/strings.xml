@@ -441,7 +441,6 @@
     <string name="column_set">№</string>
     <string name="column_prev">Было</string>
     <string name="column_reps">Повт</string>
-    <string name="column_seconds">Сек</string>
     <string name="column_time">Время</string>
     <string name="column_km">КМ</string>
     <string name="add_set">Добавить подход</string>
@@ -677,9 +676,10 @@
     <string name="one_more">На один больше</string>
     <string name="erase">Стереть</string>
     <string name="reps_for_set">Повторы подхода %1$s, %2$s</string>
-    <string name="seconds_for_set">Секунды подхода %1$s, %2$s</string>
+    <string name="time_for_set">Время подхода %1$s, %2$s</string>
     <string name="distance_for_set">Дистанция подхода %1$s, %2$s</string>
     <string name="previous_set">Прошлый подход %1$s, %2$s</string>
+    <string name="fill_from_last_time">Заполнить как в прошлый раз</string>
     <string name="prev_from">Было:</string>
     <string name="free_workout_short">Свободная</string>
     <string name="prev_source">Сравнивать с %1$s</string>

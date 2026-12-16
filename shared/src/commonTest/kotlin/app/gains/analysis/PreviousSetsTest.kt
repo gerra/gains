@@ -86,6 +86,8 @@ class PreviousSetsTest {
         assertEquals("45 s", PreviousSets.label(SetEntry(0, SetType.ISOMETRIC, seconds = 45), Modality.ISOMETRIC, kg, app.gains.englishLabels))
         assertEquals("10×1:30", PreviousSets.label(SetEntry(0, SetType.ISOMETRIC, weightKg = 10.0, seconds = 90), Modality.ISOMETRIC, kg, app.gains.englishLabels))
         assertEquals("5 km · 25:00", PreviousSets.label(SetEntry(0, SetType.CARDIO, distanceKm = 5.0, seconds = 1500), Modality.CARDIO, kg, app.gains.englishLabels))
+        // The editor's narrow column puts a cardio set's two parts on two lines.
+        assertEquals("1.3 km\n1:05:00", PreviousSets.label(SetEntry(0, SetType.CARDIO, distanceKm = 1.3, seconds = 3900), Modality.CARDIO, kg, app.gains.englishLabels, "\n"))
         assertEquals("135×5", PreviousSets.label(TestData.weighted(app.gains.domain.Units.lbsToKg(135.0), 5), Modality.WEIGHTED, WeightUnit.LBS, app.gains.englishLabels))
         assertNull(PreviousSets.label(SetEntry(0, SetType.WEIGHTED), Modality.WEIGHTED, kg, app.gains.englishLabels))
     }

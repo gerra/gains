@@ -141,6 +141,7 @@ class AnalyzersTest {
         assertEquals("18%", Format.percent(0.184))
         assertEquals("1:30", Format.seconds(90, labels))
         assertEquals("45 s", Format.seconds(45, labels))
+        assertEquals("1:05:00", Format.seconds(3900, labels))
         assertEquals("2.5", Format.number(2.49, 1))
     }
 }

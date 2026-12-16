@@ -19,6 +19,23 @@ class LiveSessionTest {
     }
 
     @Test
+    fun tappingLastTimeFillsOnlyTheEmptyCells() {
+        val last = SetEntry(0, SetType.WEIGHTED, weightKg = 60.0, reps = 5)
+        // Both empty: the row takes the whole of last time's set, and is not ticked for it.
+        assertEquals(SetDraft(weight = "60", reps = "5"), SetDraft().filledFrom(last, WeightUnit.KG, Modality.WEIGHTED))
+        // Reps already typed stay; only the weight comes from last time.
+        assertEquals(SetDraft(weight = "60", reps = "8"), SetDraft(reps = "8").filledFrom(last, WeightUnit.KG, Modality.WEIGHTED))
+        assertEquals(SetDraft(weight = "65", reps = "5", done = true), SetDraft(weight = "65", done = true).filledFrom(last, WeightUnit.KG, Modality.WEIGHTED))
+        // Cardio: the distance and the time.
+        val row = SetEntry(0, SetType.CARDIO, seconds = 300, distanceKm = 1.3)
+        assertEquals(SetDraft(seconds = "300", distanceKm = "1.3"), SetDraft().filledFrom(row, WeightUnit.KG, Modality.CARDIO))
+        // A warm-up row stays a warm-up whatever it lines up with.
+        assertTrue(SetDraft(isWarmup = true).filledFrom(last, WeightUnit.KG, Modality.WEIGHTED).isWarmup)
+        // Only what the row shows: an old cardio set logged as reps leaves a cardio row as it was.
+        assertEquals(SetDraft(), SetDraft().filledFrom(SetEntry(0, SetType.BODYWEIGHT, reps = 20), WeightUnit.KG, Modality.CARDIO))
+    }
+
+    @Test
     fun threeHoursIsTheLongSessionLine() {
         assertFalse(LiveSession.isLong(3 * hour))
         assertTrue(LiveSession.isLong(3 * hour + 1))

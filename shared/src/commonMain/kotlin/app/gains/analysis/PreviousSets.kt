@@ -49,15 +49,16 @@ object PreviousSets {
     /**
      * The set in a few characters, for a narrow column: "60×5" for a loaded set, "×8" for a bodyweight
      * one, "30 s" or "1:30" for a hold (with its load in front when there is one), "5 km · 12:00" for
-     * cardio. Null when the set recorded nothing worth showing.
+     * cardio, whose two parts the editor's cell puts on two lines by passing a line break as [separator].
+     * Null when the set recorded nothing worth showing.
      */
-    fun label(set: SetEntry, modality: Modality, unit: WeightUnit, labels: UnitLabels): String? {
+    fun label(set: SetEntry, modality: Modality, unit: WeightUnit, labels: UnitLabels, separator: String = " · "): String? {
         val weight = set.weightKg?.takeIf { it > 0 }?.let { Format.weightValue(it, unit) }
         val reps = set.reps?.takeIf { it > 0 }
         val seconds = set.seconds?.takeIf { it > 0 }?.let { Format.seconds(it, labels) }
         val km = set.distanceKm?.takeIf { it > 0 }?.let { Format.km(it, labels) }
         return when (modality) {
-            Modality.CARDIO -> listOfNotNull(km, seconds).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+            Modality.CARDIO -> listOfNotNull(km, seconds).takeIf { it.isNotEmpty() }?.joinToString(separator)
                 ?: repsLabel(weight, reps)
             Modality.ISOMETRIC -> when {
                 seconds != null -> if (weight != null) "$weight×$seconds" else seconds

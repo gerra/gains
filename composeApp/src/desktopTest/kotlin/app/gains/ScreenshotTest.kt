@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasClickAction
 import app.gains.ui.components.NUMBER_PAD_TAG
 import androidx.compose.ui.test.hasTestTag
@@ -56,6 +57,11 @@ import app.gains.data.ThemeMode
 import app.gains.data.AppLanguage
 import app.gains.di.initKoin
 import app.gains.domain.BodyweightEntry
+import app.gains.domain.ExerciseEntry
+import app.gains.domain.Session
+import app.gains.domain.SetEntry
+import app.gains.domain.SetType
+import app.gains.data.SessionRepository
 import app.gains.domain.Experience
 import app.gains.domain.Goal
 import app.gains.domain.GoalProfile
@@ -887,6 +893,139 @@ class ScreenshotTest {
                     onNode(hasText(if (ru) "Вернуться плавно" else "Ease back in") and hasClickAction()).performClick()
                     await(hasText(if (ru) "после перерыва" else "back after 16 days", substring = true))
                     shot(variant.plan)
+                    reporter.assertNone()
+                }
+            } finally {
+                applyAppLanguage(null)
+            }
+        }
+    }
+
+    /**
+     * A free workout of a row and a bench press, both done before: the rower's last time reads as
+     * distance over time on two lines, a tap on it fills the row's empty cells, and the time is
+     * chosen on hours, minutes and seconds wheels. Dark in English only: each variant walks a fresh app,
+     * and the test task's ten minutes have little to spare on CI. Add one to [variants] to look at
+     * the light theme ("-light", true, null) or Russian ("-ru", false, "ru").
+     */
+    @Test
+    fun captureCardioAndLastTime() {
+        class Variant(val suffix: String, val light: Boolean, val language: String?)
+        val variants = listOf(Variant("", false, null))
+        for (variant in variants) {
+            val ru = variant.language == "ru"
+            applyAppLanguage(variant.language)
+            try {
+                runDesktopComposeUiTest(width = PHONE_WIDTH_PX, height = PHONE_HEIGHT_PX) {
+                    val dbFile = File.createTempFile("gains-cardio", ".db").apply { delete(); deleteOnExit() }
+                    stopKoin()
+                    val reporter = RecordingReporter()
+                    initKoin(module {
+                        single<DatabaseDriverFactory> { DesktopDriverFactory(dbFile) }
+                        single<ErrorReporter> { reporter }
+                    })
+                    runBlocking {
+                        inject<AccountRepository>().continueAsGuest()
+                        inject<ProgramRepository>().markOnboardingDone()
+                        if (variant.light) inject<SettingsRepository>().setThemeMode(ThemeMode.LIGHT)
+                        if (ru) inject<SettingsRepository>().setLanguage(AppLanguage.RUSSIAN)
+                        val day = Dates.today().minusDays(2)
+                        inject<SessionRepository>().upsert(
+                            Session(
+                                "cardio-last", kotlinx.datetime.LocalDateTime(day.year, day.month, day.day, 18, 0), 40,
+                                listOf(
+                                    ExerciseEntry("rowing", listOf(SetEntry(0, SetType.CARDIO, seconds = 300, distanceKm = 1.3), SetEntry(1, SetType.CARDIO, seconds = 3930, distanceKm = 12.5))),
+                                    ExerciseEntry("bench_press", listOf(SetEntry(0, SetType.WEIGHTED, 60.0, 5), SetEntry(1, SetType.WEIGHTED, 60.0, 5))),
+                                ),
+                                source = Session.MANUAL,
+                            ),
+                        )
+                    }
+                    mainClock.autoAdvance = false
+                    setContent {
+                        CompositionLocalProvider(LocalDensity provides Density(PHONE_DENSITY)) {
+                            App(filePicker = CsvFilePicker { it(emptyList()) }, photoPicker = PhotoPicker { it(standInPhoto()) })
+                        }
+                    }
+                    fun settle(millis: Long = 1_200) = repeat((millis / 16).toInt()) { mainClock.advanceTimeByFrame() }
+                    fun await(matcher: SemanticsMatcher) {
+                        val until = System.currentTimeMillis() + 60_000
+                        while (onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) {
+                            check(System.currentTimeMillis() < until) { "Timed out waiting for ${matcher.description}" }
+                            mainClock.advanceTimeByFrame()
+                        }
+                    }
+                    fun shot(file: String) {
+                        settle()
+                        ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(outDir, "$file${variant.suffix}.png"))
+                        println("screenshot: $file${variant.suffix}")
+                    }
+                    fun tapText(value: String) = onAllNodes(hasText(value, substring = true) and hasClickAction() and !hasSetTextAction()).onFirst().performClick()
+                    val add = hasContentDescription(if (ru) "Добавить" else "Add") and hasClickAction()
+                    await(add)
+                    settle()
+                    onAllNodes(add).onFirst().performClick()
+                    val startItem = hasText(if (ru) "Начать тренировку" else "Start workout") and hasClickAction()
+                    await(startItem)
+                    onAllNodes(startItem).onFirst().performClick()
+                    // Nothing can be added until the workout is started.
+                    val start = hasContentDescription(if (ru) "Начать тренировку" else "Start workout") and hasClickAction()
+                    await(start)
+                    settle()
+                    onAllNodes(start).onFirst().performClick()
+                    settle()
+                    for (name in listOf(if (ru) "Гребной тренажёр" else "Rowing Machine", if (ru) "Жим лёжа" else "Bench Press")) {
+                        val addExercise = hasText(if (ru) "Добавить упражнение" else "Add exercise", substring = true) and hasClickAction()
+                        await(addExercise)
+                        onAllNodes(addExercise).onFirst().performClick()
+                        // The picker's search box, not a card's note line.
+                        val search = hasSetTextAction() and hasText(if (ru) "Поиск" else "Search", substring = true)
+                        await(search)
+                        onAllNodes(search).onFirst().performTextInput(name)
+                        settle()
+                        await(hasText(name) and hasClickAction() and !hasSetTextAction())
+                        onAllNodes(hasText(name) and hasClickAction() and !hasSetTextAction()).onFirst().performClick()
+                        settle(500)
+                        tapText(if (ru) "Добавить: 1" else "Add 1")
+                        settle()
+                    }
+                    // Two sets of the rower, so the second shows a time past the hour.
+                    val addSet = hasText(if (ru) "Добавить подход" else "Add set", substring = true) and hasClickAction()
+                    await(addSet)
+                    onAllNodes(addSet).onFirst().performClick()
+                    settle()
+                    shot("16g-cardio-last-time")
+                    // A tap on last time's set fills the row.
+                    val fill = hasClickAction() and hasContentDescription(if (ru) "Прошлый подход 1" else "Previous set 1", substring = true)
+                    await(fill)
+                    onAllNodes(fill).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+                    settle()
+                    val time = hasContentDescription(if (ru) "Время подхода 1, 5:00" else "Time for set 1, 5:00") and hasClickAction()
+                    await(time)
+                    shot("16h-cardio-filled")
+                    onAllNodes(time).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+                    val plusFive = hasText(if (ru) "+5 мин" else "+5 min") and hasClickAction()
+                    await(plusFive)
+                    settle()
+                    onAllNodes(plusFive).onFirst().performClick()
+                    settle(500)
+                    shot("16i-cardio-time-picker")
+                    onAllNodes(hasText(if (ru) "Готово" else "Done") and hasClickAction()).onLast().performClick()
+                    settle(1_500)
+                    // The bench press's first set filled the same way: weight and reps from last time.
+                    val list = hasScrollAction()
+                    val benchFill = hasClickAction() and hasContentDescription(if (ru) "Прошлый подход 1, 60×5" else "Previous set 1, 60×5")
+                    repeat(12) {
+                        if (onAllNodes(benchFill).fetchSemanticsNodes().isEmpty()) {
+                            onAllNodes(list).onFirst().performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.4f) }
+                            settle(600)
+                        }
+                    }
+                    onAllNodes(benchFill).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+                    await(hasContentDescription(if (ru) "Повторы подхода 1, 5" else "Reps for set 1, 5", substring = true))
+                    // Bring the bench press's rows up into view for the picture.
+                    repeat(2) { onAllNodes(list).onFirst().performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.3f) }; settle(600) }
+                    shot("16j-bench-filled")
                     reporter.assertNone()
                 }
             } finally {
