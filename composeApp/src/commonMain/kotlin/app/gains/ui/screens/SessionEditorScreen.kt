@@ -160,6 +160,7 @@ import app.gains.ui.components.Dp16
 import app.gains.ui.components.DurationPickerSheet
 import app.gains.ui.components.DurationWheels
 import app.gains.ui.components.GainsCard
+import app.gains.ui.components.CardioTimePickerSheet
 import app.gains.ui.components.HoldPickerSheet
 import app.gains.ui.components.NumberPad
 import app.gains.ui.components.NumberPadField
@@ -1342,12 +1343,13 @@ internal fun SessionEditorScreen(
     holdTarget?.let { (exerciseIndex, setIndex) ->
         val draft = state.exercises.getOrNull(exerciseIndex)
         val set = draft?.sets?.getOrNull(setIndex)
-        if (draft != null && set != null) HoldPickerSheet(
-            value = set.seconds, title = draft.exercise.displayName(),
-            subtitle = if (set.isWarmup) stringResource(Res.string.warm_up_n, draft.labels[setIndex].trimStart('W')) else stringResource(Res.string.set_n, draft.labels[setIndex]),
-            onPick = { model.updateSet(exerciseIndex, setIndex, set.copy(seconds = it)) },
-            onDismiss = { holdTarget = null },
-        )
+        if (draft != null && set != null) {
+            val subtitle = if (set.isWarmup) stringResource(Res.string.warm_up_n, draft.labels[setIndex].trimStart('W')) else stringResource(Res.string.set_n, draft.labels[setIndex])
+            val onPick = { seconds: String -> model.updateSet(exerciseIndex, setIndex, set.copy(seconds = seconds)) }
+            // A cardio set's time can run past an hour, so it takes an hours wheel as well.
+            if (draft.exercise.modality == Modality.CARDIO) CardioTimePickerSheet(set.seconds, draft.exercise.displayName(), subtitle, onPick, onDismiss = { holdTarget = null })
+            else HoldPickerSheet(set.seconds, draft.exercise.displayName(), subtitle, onPick, onDismiss = { holdTarget = null })
+        }
     }
     if (guideOpen) CautionGuideDialog(state.cautions) { guideOpen = false }
     if (confirmDelete) {
@@ -1695,7 +1697,7 @@ private fun ExerciseCard(
     /** How many exercises the workout has, so the menu knows whether the card can move up or down. */
     count: Int = exerciseIndex + 1,
     onPickWeight: (setIndex: Int) -> Unit,
-    /** Opens the minutes and seconds wheels for an isometric set's hold. */
+    /** Opens the wheels for an isometric set's hold or a cardio set's time. */
     onPickHold: (setIndex: Int) -> Unit = {},
     onChangeExercise: () -> Unit = {},
     onShowDemo: () -> Unit = {},
@@ -1707,7 +1709,7 @@ private fun ExerciseCard(
     defaultNote: String? = null,
     /** Opens the exercise's notes: its default note and what was written in past workouts. */
     onShowNotes: () -> Unit = {},
-    /** The workout's number pad, which types the reps, seconds and distance in place of the system keyboard. */
+    /** The workout's number pad, which types the reps and distance in place of the system keyboard. */
     pad: NumberPadState = remember { NumberPadState() },
     modifier: Modifier = Modifier,
 ) {
@@ -1719,7 +1721,8 @@ private fun ExerciseCard(
     val labels = draft.labels
     val previousSets = draft.previousSets(previous)
     val unitLabels = unitLabels()
-    val previousLabels = previousSets.map { set -> set?.let { PreviousSets.label(it, modality, unit, unitLabels) } }
+    // A cardio set's distance and time go on two lines: "1.3 km · 5:00" doesn't fit the column on one.
+    val previousLabels = previousSets.map { set -> set?.let { PreviousSets.label(it, modality, unit, unitLabels, separator = "\n") } }
     val name = draft.exercise.displayName()
     // A ticked work set that beats one of the lift's standing records takes a trophy in place of its
     // number the moment it is ticked, as Hevy stamps a medal on the set; the card's head says so too.
@@ -1833,7 +1836,7 @@ private fun ExerciseCard(
                 when (modality) {
                     Modality.WEIGHTED, Modality.BODYWEIGHT -> { Header(unit.label()); Header(stringResource(Res.string.column_reps)) }
                     Modality.ISOMETRIC -> { Header(stringResource(Res.string.column_time)); Header(unit.label()) }
-                    Modality.CARDIO -> { Header(stringResource(Res.string.column_km)); Header(stringResource(Res.string.column_seconds)) }
+                    Modality.CARDIO -> { Header(stringResource(Res.string.column_km)); Header(stringResource(Res.string.column_time)) }
                 }
                 // Room for the check on each row, so the column heads sit over the cells.
                 Spacer(Modifier.width(CHECK_HIT))
@@ -1882,7 +1885,9 @@ private fun ExerciseCard(
                             horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically,
                         ) {
                             SetBadge(label, set.isWarmup, done, records[setIndex], editable) { model.removeSet(exerciseIndex, setIndex) }
-                            PreviousCell(previousLabels[setIndex], label, trend)
+                            // A tap on last time's set fills the row's empty cells from it; offered only while that changes something.
+                            val filled = previousSets[setIndex]?.let { set.filledFrom(it, unit, modality) }?.takeIf { it != set }
+                            PreviousCell(previousLabels[setIndex], label, trend, onFill = filled?.takeIf { editable }?.let { { model.updateSet(exerciseIndex, setIndex, it) } })
                             // Typed on the app's pad: Next moves on to the next typed cell of the card, then puts the pad away.
                             when (modality) {
                                 Modality.WEIGHTED, Modality.BODYWEIGHT -> {
@@ -1903,11 +1908,7 @@ private fun ExerciseCard(
                                         pad, distanceForSetText(label, set.distanceKm.ifEmpty { null }), TypedField.DISTANCE.maxLength,
                                         requester(setIndex, TypedField.DISTANCE), nextAfter(setIndex, TypedField.DISTANCE), decimal = true,
                                     )
-                                    SetCell(
-                                        set.seconds, { model.updateSet(exerciseIndex, setIndex, set.copy(seconds = it)) }, Modifier.weight(1f), set.isWarmup, editable,
-                                        pad, secondsForSetText(label, set.seconds.ifEmpty { null }), TypedField.SECONDS.maxLength,
-                                        requester(setIndex, TypedField.SECONDS), nextAfter(setIndex, TypedField.SECONDS),
-                                    )
+                                    TimeCell(set.seconds, set.isWarmup, editable, Modifier.weight(1f), label) { onPickHold(setIndex) }
                                 }
                             }
                             DoneCheck(
@@ -2095,7 +2096,7 @@ private fun cellText(muted: Boolean, enabled: Boolean): Color {
 }
 
 /** The cells of a set row typed on the pad, with how many characters each takes. */
-private enum class TypedField(val maxLength: Int) { REPS(3), DISTANCE(6), SECONDS(5) }
+private enum class TypedField(val maxLength: Int) { REPS(3), DISTANCE(6) }
 
 /**
  * The set with only what a row of [modality] has a cell for: reps and weight, a hold and weight, or
@@ -2110,15 +2111,15 @@ internal fun SetDraft.shownAs(modality: Modality): SetDraft {
     return if (kept.hasValues) kept else kept.copy(done = false)
 }
 
-/** The typed cells of a row of [modality], left to right; weight and hold are chosen on wheels instead. */
+/** The typed cells of a row of [modality], left to right; weight, hold and a cardio set's time are chosen on wheels instead. */
 private fun typedFields(modality: Modality): List<TypedField> = when (modality) {
     Modality.WEIGHTED, Modality.BODYWEIGHT -> listOf(TypedField.REPS)
     Modality.ISOMETRIC -> emptyList()
-    Modality.CARDIO -> listOf(TypedField.DISTANCE, TypedField.SECONDS)
+    Modality.CARDIO -> listOf(TypedField.DISTANCE)
 }
 
 /**
- * One typed cell of a set row: reps, seconds or distance. A compact filled box rather than an
+ * One typed cell of a set row: reps or distance. A compact filled box rather than an
  * outlined text field, so five rows fit a screen and the columns line up with their headings. It is
  * typed on the workout's [NumberPad], not the system keyboard: focused, it takes the accent's edge,
  * and its value sits on the accent's tint until the first key replaces it, as a selection would.
@@ -2175,6 +2176,13 @@ private fun WeightCell(value: String, muted: Boolean, enabled: Boolean, modifier
 private fun HoldCell(seconds: String, muted: Boolean, enabled: Boolean, modifier: Modifier, setLabel: String, onClick: () -> Unit) {
     val shown = seconds.toIntOrNull()?.takeIf { it > 0 }?.let { Format.seconds(it, unitLabels()) } ?: ""
     ChosenCell(shown, holdForSetText(setLabel, shown.ifEmpty { null }), muted, enabled, modifier, onClick)
+}
+
+/** A cardio set's time, "5:00" or "1:05:00": tapping it opens the hours, minutes and seconds wheels. */
+@Composable
+private fun TimeCell(seconds: String, muted: Boolean, enabled: Boolean, modifier: Modifier, setLabel: String, onClick: () -> Unit) {
+    val shown = seconds.toIntOrNull()?.takeIf { it > 0 }?.let { Format.seconds(it, unitLabels()) } ?: ""
+    ChosenCell(shown, timeForSetText(setLabel, shown.ifEmpty { null }), muted, enabled, modifier, onClick)
 }
 
 /** A set cell whose value is chosen on wheels in a sheet: the same box as a typed cell, showing [value] or the dash. */
@@ -2329,13 +2337,14 @@ private fun pastSessionText(past: PastSession): String {
 }
 
 /**
- * What the same set was last session, read-only and muted so the typed cells stay the focus:
- * "60×5", or the dash when last time had no such set or the exercise is new. Once the set is
- * ticked a dot beside it says how it went against that: green for more, yellow for the same, red
- * for less.
+ * What the same set was last session, muted so the typed cells stay the focus: "60×5", a cardio
+ * set's distance over its time, or the dash when last time had no such set or the exercise is new.
+ * A tap fills the row's empty cells with it ([onFill], null when there is nothing to fill). Once the
+ * set is ticked a dot beside it says how it went against that: green for more, yellow for the same,
+ * red for less.
  */
 @Composable
-private fun PreviousCell(label: String?, setLabel: String, trend: PreviousSets.Trend?) {
+private fun PreviousCell(label: String?, setLabel: String, trend: PreviousSets.Trend?, onFill: (() -> Unit)? = null) {
     val palette = GainsColors.palette
     val reduce = LocalReduceMotion.current
     val trendText = when (trend) {
@@ -2344,15 +2353,19 @@ private fun PreviousCell(label: String?, setLabel: String, trend: PreviousSets.T
         PreviousSets.Trend.DOWN -> stringResource(Res.string.vs_last_down)
         null -> null
     }
-    val description = listOfNotNull(previousSetText(setLabel, label), trendText).joinToString(", ")
+    val description = listOfNotNull(previousSetText(setLabel, label?.replace("\n", " · ")), trendText).joinToString(", ")
+    val fillLabel = stringResource(Res.string.fill_from_last_time)
     Row(
-        Modifier.width(PREVIOUS_WIDTH).height(CELL_HEIGHT).semantics { contentDescription = description },
+        Modifier.width(PREVIOUS_WIDTH).height(CELL_HEIGHT).clip(CellShape)
+            .then(if (onFill != null) Modifier.clickable(onClickLabel = fillLabel, role = Role.Button, onClick = onFill) else Modifier)
+            .semantics { contentDescription = description },
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         if (label == null) CellPlaceholder()
         else Text(
             label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            // Soft wrap on, or Compose holds an ellipsized text to one line and the cardio time's line is lost.
+            maxLines = 2, softWrap = true, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
         AnimatedVisibility(trend != null, enter = popIn(reduce, from = 0.2f), exit = if (reduce) ExitTransition.None else fadeOut(tween(Motion.PRESS))) {
             val color = when (trend) {

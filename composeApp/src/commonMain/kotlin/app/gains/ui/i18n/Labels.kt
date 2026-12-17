@@ -446,7 +446,7 @@ internal fun holdForSetText(set: String, value: String?): String = stringResourc
 internal fun repsForSetText(set: String, value: String?): String = stringResource(Res.string.reps_for_set, set, value ?: stringResource(Res.string.none_value))
 
 @Composable
-internal fun secondsForSetText(set: String, value: String?): String = stringResource(Res.string.seconds_for_set, set, value ?: stringResource(Res.string.none_value))
+internal fun timeForSetText(set: String, value: String?): String = stringResource(Res.string.time_for_set, set, value ?: stringResource(Res.string.none_value))
 
 @Composable
 internal fun distanceForSetText(set: String, value: String?): String = stringResource(Res.string.distance_for_set, set, value ?: stringResource(Res.string.none_value))

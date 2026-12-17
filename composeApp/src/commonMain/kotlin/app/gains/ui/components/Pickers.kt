@@ -553,3 +553,72 @@ internal fun HoldPickerSheet(value: String, title: String, subtitle: String?, on
         }
     }
 }
+
+/**
+ * A cardio set's time as the wheels hold it: hours, minutes and seconds, since a row or a run can
+ * outlast the hold wheels' hour. Parsed from the set row's seconds, and turned back into them.
+ */
+internal data class WheelTime(val hours: Int, val minutes: Int, val seconds: Int) {
+    val total: Int get() = hours * 3600 + minutes * 60 + seconds
+
+    /** The set row's text: the whole time in seconds, "300"; empty when zero, which the row reads as not yet done. */
+    val text: String get() = if (total == 0) "" else total.toString()
+
+    fun plus(delta: Int): WheelTime = of(total + delta)
+
+    companion object {
+        /** The longest time the wheels offer: 23:59:59. */
+        const val MAX_SECONDS = 23 * 3600 + 59 * 60 + 59
+
+        /** Jumps for the quick buttons, in seconds: a minute and five either way. */
+        val steps = listOf(-300, -60, 60, 300)
+
+        fun parse(text: String): WheelTime = of(text.trim().toIntOrNull() ?: 0)
+
+        fun of(totalSeconds: Int): WheelTime {
+            val total = totalSeconds.coerceIn(0, MAX_SECONDS)
+            return WheelTime(total / 3600, total % 3600 / 60, total % 60)
+        }
+    }
+}
+
+private val TimeHourLabels = List(24) { it.toString() }
+
+/**
+ * How long a cardio set took, on hours, minutes and seconds wheels, laid out as [HoldPickerSheet]
+ * with jump buttons of one and five minutes. [value] is the row's seconds and [onPick] receives the new ones.
+ */
+@Composable
+internal fun CardioTimePickerSheet(value: String, title: String, subtitle: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val palette = GainsColors.palette
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val time = WheelTime.parse(value)
+    val labels = unitLabels()
+    PickerSheet(
+        title, onDismiss = onDismiss, subtitle = subtitle,
+        trailing = { TextButton(onClick = { onPick("") }) { Text(stringResource(Res.string.clear), color = muted) } },
+    ) {
+        Text(
+            if (time.total == 0) "—" else Format.seconds(time.total, labels),
+            style = MaterialTheme.typography.displaySmall, color = palette.volt, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            WheelBand(Modifier.width(300.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                WheelPicker(TimeHourLabels, time.hours, { onPick(WheelTime(it, time.minutes, time.seconds).text) }, Modifier.width(56.dp), showBand = false)
+                Text(labels.hour, style = MaterialTheme.typography.titleMedium, color = muted, modifier = Modifier.padding(start = 4.dp, end = 20.dp))
+                WheelPicker(HoldSecondLabels, time.minutes, { onPick(WheelTime(time.hours, it, time.seconds).text) }, Modifier.width(56.dp), showBand = false)
+                Text(labels.minute, style = MaterialTheme.typography.titleMedium, color = muted, modifier = Modifier.padding(start = 4.dp, end = 20.dp))
+                WheelPicker(HoldSecondLabels, time.seconds, { onPick(WheelTime(time.hours, time.minutes, it).text) }, Modifier.width(56.dp), showBand = false)
+                Text(labels.second, style = MaterialTheme.typography.titleMedium, color = muted, modifier = Modifier.padding(start = 4.dp))
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            for (step in WheelTime.steps) {
+                StepChip((if (step < 0) "−" else "+") + abs(step) / 60 + " " + labels.minute) { onPick(time.plus(step).text) }
+            }
+        }
+    }
+}

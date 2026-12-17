@@ -443,7 +443,6 @@
     <string name="column_set">Set</string>
     <string name="column_prev">Prev</string>
     <string name="column_reps">Reps</string>
-    <string name="column_seconds">Seconds</string>
     <string name="column_time">Time</string>
     <string name="column_km">KM</string>
     <string name="add_set">Add set</string>
@@ -679,9 +678,10 @@
     <string name="one_more">One more</string>
     <string name="erase">Erase</string>
     <string name="reps_for_set">Reps for set %1$s, %2$s</string>
-    <string name="seconds_for_set">Seconds for set %1$s, %2$s</string>
+    <string name="time_for_set">Time for set %1$s, %2$s</string>
     <string name="distance_for_set">Distance for set %1$s, %2$s</string>
     <string name="previous_set">Previous set %1$s, %2$s</string>
+    <string name="fill_from_last_time">Fill in from last time</string>
     <string name="prev_from">Prev from</string>
     <string name="free_workout_short">Free</string>
     <string name="prev_source">Compare with %1$s</string>

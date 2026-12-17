@@ -37,9 +37,9 @@ object Format {
 
     fun percent(fraction: Double): String = number(fraction * 100, 0) + "%"
 
-    /** "1:30" past a minute, else "30 s". */
+    /** "1:05:00" past an hour, "1:30" past a minute, else "30 s". */
     fun seconds(seconds: Int, labels: UnitLabels): String =
-        if (seconds >= 60) "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}" else "$seconds ${labels.second}"
+        if (seconds >= 60) clock(seconds.toLong()) else "$seconds ${labels.second}"
 
     /** A running clock: "0:42", "12:05", "1:02:34". */
     fun clock(totalSeconds: Long): String {

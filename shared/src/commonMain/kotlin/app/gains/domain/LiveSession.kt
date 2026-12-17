@@ -40,6 +40,27 @@ data class SetDraft(
         return SetEntry(order, type, w, r, s, d, isWarmup = isWarmup)
     }
 
+    /**
+     * This set with each empty cell taken from [previous], what the same set was last time: a tap on
+     * the PREV column. Only the cells a row of [modality] shows are filled; what was already entered
+     * stays, and the tick is left as it was.
+     */
+    fun filledFrom(previous: SetEntry, unit: WeightUnit, modality: Modality): SetDraft {
+        val last = from(previous, unit)
+        val shown = when (modality) {
+            Modality.WEIGHTED, Modality.BODYWEIGHT -> setOf("weight", "reps")
+            Modality.ISOMETRIC -> setOf("weight", "seconds")
+            Modality.CARDIO -> setOf("distance", "seconds")
+        }
+        fun String.or(field: String, value: String) = if (isBlank() && field in shown) value else this
+        return copy(
+            weight = weight.or("weight", last.weight),
+            reps = reps.or("reps", last.reps),
+            seconds = seconds.or("seconds", last.seconds),
+            distanceKm = distanceKm.or("distance", last.distanceKm),
+        )
+    }
+
     companion object {
         fun from(set: SetEntry, unit: WeightUnit) = SetDraft(
             weight = set.weightKg?.let { Format.weightValue(it, unit) } ?: "",
