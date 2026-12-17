@@ -104,7 +104,7 @@ class SyncStore(
             SyncJson.encodeToString(ExerciseDoc.serializer(), ExerciseDoc(it.name, it.canonical_name, it.modality, it.is_dumbbell != 0L, it.muscles, it.equipment))
         }
         SyncKinds.ALIAS -> db.exerciseQueries.selectAlias(id).executeAsOneOrNull()?.let { SyncJson.encodeToString(AliasDoc.serializer(), AliasDoc(it.exercise_id)) }
-        SyncKinds.OVERRIDE -> db.exerciseQueries.selectOverride(id).executeAsOneOrNull()?.let { SyncJson.encodeToString(OverrideDoc.serializer(), OverrideDoc(it.working_set_ratio)) }
+        SyncKinds.OVERRIDE -> db.exerciseQueries.selectOverride(id).executeAsOneOrNull()?.let { SyncJson.encodeToString(OverrideDoc.serializer(), OverrideDoc(it.working_set_ratio, it.modality)) }
         SyncKinds.BODYWEIGHT -> db.bodyweightQueries.selectByDate(id).executeAsOneOrNull()?.let { SyncJson.encodeToString(BodyweightDoc.serializer(), BodyweightDoc(it.weight_kg)) }
         SyncKinds.PROGRAM -> readProgram(id)?.let { SyncJson.encodeToString(ProgramDoc.serializer(), it) }
         SyncKinds.SETTING -> if (id in SyncedSettings.keys) {
@@ -201,7 +201,8 @@ class SyncStore(
                     eq.upsertAlias(doc.id, SyncJson.decodeFromString(AliasDoc.serializer(), doc.payload).exerciseId)
                 }
                 SyncKinds.OVERRIDE -> if (doc.deleted) eq.deleteOverride(doc.id) else {
-                    eq.upsertOverride(doc.id, SyncJson.decodeFromString(OverrideDoc.serializer(), doc.payload).workingSetRatio)
+                    val o = SyncJson.decodeFromString(OverrideDoc.serializer(), doc.payload)
+                    eq.upsertOverride(doc.id, o.workingSetRatio, o.modality)
                 }
                 SyncKinds.BODYWEIGHT -> if (doc.deleted) db.bodyweightQueries.delete(doc.id) else {
                     db.bodyweightQueries.upsert(doc.id, SyncJson.decodeFromString(BodyweightDoc.serializer(), doc.payload).kg)

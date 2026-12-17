@@ -51,6 +51,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -769,13 +770,20 @@ internal class SessionEditorModel(
     fun exerciseMade(exercise: Exercise) = update { it.copy(catalogue = (it.catalogue + exercise).distinctBy { e -> e.id }.sortedBy { e -> e.name }) }
 
     /**
-     * A custom exercise changed from its card's menu (the form stored it): its card, the picker's
-     * list and the recent row take the new name, logging and muscles. The sets typed so far stay.
+     * An exercise changed from its card's menu (the form or the "How it's logged" sheet stored it): its
+     * card, the picker's list and the recent row take the new name, logging and muscles. The sets typed
+     * so far stay, less any value the new logging has no cell for, which would otherwise be saved unseen.
      */
     fun exerciseEdited(exercise: Exercise) = update { s ->
         fun List<Exercise>.swapped() = map { if (it.id == exercise.id) exercise else it }
         s.copy(
-            exercises = s.exercises.map { if (it.exercise.id == exercise.id) it.copy(exercise = exercise) else it },
+            exercises = s.exercises.map { draft ->
+                when {
+                    draft.exercise.id != exercise.id -> draft
+                    draft.exercise.modality == exercise.modality -> draft.copy(exercise = exercise)
+                    else -> draft.copy(exercise = exercise, sets = draft.sets.map { it.shownAs(exercise.modality) })
+                }
+            },
             catalogue = s.catalogue.swapped().sortedBy { it.name },
             recent = s.recent.swapped(),
         )
@@ -1108,6 +1116,8 @@ internal fun SessionEditorScreen(
     var demoTarget by remember { mutableStateOf<Int?>(null) }
     /** The custom exercise whose form is open from its card's menu. */
     var editTarget by remember { mutableStateOf<Exercise?>(null) }
+    /** The exercise whose "How it's logged" sheet is open. */
+    var loggedAsTarget by remember { mutableStateOf<Exercise?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var dayPickerOpen by remember { mutableStateOf(false) }
@@ -1220,6 +1230,7 @@ internal fun SessionEditorScreen(
                     onChangeExercise = { replaceTarget = exerciseIndex },
                     onShowDemo = { demoTarget = exerciseIndex },
                     onEditExercise = { editTarget = draft.exercise },
+                    onLoggedAs = { loggedAsTarget = draft.exercise },
                     defaultNote = defaultNotes[draft.exercise.id],
                     onShowNotes = { notesTarget = draft.exercise },
                     pad = pad,
@@ -1299,6 +1310,9 @@ internal fun SessionEditorScreen(
         val draft = state.exercises.getOrNull(index)
         if (draft == null) demoTarget = null
         else ExerciseDemoSheet(draft.exercise, onDismiss = { demoTarget = null })
+    }
+    loggedAsTarget?.let { exercise ->
+        LoggedAsSheet(exercise, onSaved = { model.exerciseEdited(it) }, onDismiss = { loggedAsTarget = null })
     }
     editTarget?.let { exercise ->
         ExerciseDialog(
@@ -1689,6 +1703,8 @@ private fun ExerciseCard(
     onShowDemo: () -> Unit = {},
     /** Opens the form for the card's exercise; only the lifter's own exercises offer it. */
     onEditExercise: () -> Unit = {},
+    /** Opens "How it's logged" for the card's exercise, built-in or not. */
+    onLoggedAs: () -> Unit = {},
     /** The exercise's default note, shown in the note line while this workout's note is empty. */
     defaultNote: String? = null,
     /** Opens the exercise's notes: its default note and what was written in past workouts. */
@@ -1746,6 +1762,7 @@ private fun ExerciseCard(
                 canMoveUp = exerciseIndex > 0, canMoveDown = exerciseIndex < count - 1,
                 onDemo = onShowDemo,
                 onEdit = if (draft.exercise.isBuiltIn) null else onEditExercise,
+                onLoggedAs = onLoggedAs,
                 onChange = onChangeExercise,
                 onAddWarmup = { model.addWarmup(exerciseIndex) },
                 onMoveUp = { model.moveExercise(exerciseIndex, -1) },
@@ -1964,13 +1981,15 @@ private fun NoteLine(note: String, defaultNote: String?, enabled: Boolean, onSho
  * a set. "Change exercise" swaps the lift and keeps every set typed so far, "Add warm-up" adds one
  * (the way to a card's first, before it has a warm-up row with its own +), the arrows move the card
  * through the workout, and Remove drops it. "How to do it" opens the exercise's demo, and "Edit
- * exercise", for one the lifter made, its form: the name, how it is logged and what it trains. While
- * the plan waits for Start the menu still opens, for those two, but everything that edits the card is inert.
+ * exercise", for one the lifter made, its form: the name, how it is logged and what it trains. "How
+ * it's logged", for any exercise, switches its sets between weight and reps, reps, a timed hold and
+ * distance and time. While the plan waits for Start the menu still opens, for the demo and the form,
+ * but everything that edits the card is inert.
  */
 @Composable
 private fun ExerciseMenu(
     name: String, enabled: Boolean, canMoveUp: Boolean, canMoveDown: Boolean,
-    onDemo: () -> Unit, onEdit: (() -> Unit)?, onChange: () -> Unit, onAddWarmup: () -> Unit, onMoveUp: () -> Unit, onMoveDown: () -> Unit, onRemove: () -> Unit,
+    onDemo: () -> Unit, onEdit: (() -> Unit)?, onLoggedAs: () -> Unit, onChange: () -> Unit, onAddWarmup: () -> Unit, onMoveUp: () -> Unit, onMoveDown: () -> Unit, onRemove: () -> Unit,
 ) {
     val palette = GainsColors.palette
     var open by remember { mutableStateOf(false) }
@@ -1992,6 +2011,12 @@ private fun ExerciseMenu(
                 text = { Text(stringResource(Res.string.edit_exercise)) },
                 leadingIcon = { Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp)) },
                 onClick = { open = false; onEdit() },
+            )
+            // A built-in has no form, so how it is logged is changed here; one the lifter made also has it in the form.
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.how_its_logged)) }, enabled = enabled,
+                leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null, modifier = Modifier.size(18.dp)) },
+                onClick = { open = false; onLoggedAs() },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.change_exercise)) }, enabled = enabled,
@@ -2072,6 +2097,19 @@ private fun cellText(muted: Boolean, enabled: Boolean): Color {
 
 /** The cells of a set row typed on the pad, with how many characters each takes. */
 private enum class TypedField(val maxLength: Int) { REPS(3), DISTANCE(6) }
+
+/**
+ * The set with only what a row of [modality] has a cell for: reps and weight, a hold and weight, or
+ * distance and seconds. Unticked if nothing is left, since an empty row cannot be ticked.
+ */
+internal fun SetDraft.shownAs(modality: Modality): SetDraft {
+    val kept = when (modality) {
+        Modality.WEIGHTED, Modality.BODYWEIGHT -> copy(seconds = "", distanceKm = "")
+        Modality.ISOMETRIC -> copy(reps = "", distanceKm = "")
+        Modality.CARDIO -> copy(weight = "", reps = "")
+    }
+    return if (kept.hasValues) kept else kept.copy(done = false)
+}
 
 /** The typed cells of a row of [modality], left to right; weight, hold and a cardio set's time are chosen on wheels instead. */
 private fun typedFields(modality: Modality): List<TypedField> = when (modality) {

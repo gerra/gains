@@ -90,7 +90,7 @@ class MigrationTest {
         GainsDatabase.Schema.migrate(upgraded, 2, GainsDatabase.Schema.version)
 
         assertEquals(tables(fresh), tables(upgraded))
-        for (table in listOf("session", "session_photo", "exercise_entry", "set_entry", "exercise", "program", "program_day", "program_slot", "live_session", "live_exercise", "live_set")) {
+        for (table in listOf("session", "session_photo", "exercise_entry", "set_entry", "exercise", "exercise_override", "program", "program_day", "program_slot", "live_session", "live_exercise", "live_set")) {
             assertEquals(columns(fresh, table), columns(upgraded, table), "columns of $table")
         }
         // Existing rows survive with the new columns defaulted.
@@ -118,6 +118,9 @@ class MigrationTest {
         // So do the standing notes on each exercise.
         db.settingsQueries.upsert("exercise_notes", "{\"bench\":\"Seat on 4\"}")
         assertEquals(listOf("comebacks", "exercise_notes", "focus_areas", "program_starts"), db.syncQueries.selectChanges().executeAsList().filter { it.kind == "setting" }.map { it.id }.sorted())
-        assertTrue(GainsDatabase.Schema.version >= 11)
+                // How a built-in is logged can be overridden on an upgraded install.
+        db.exerciseQueries.upsertOverride("bench_press", null, "ISOMETRIC")
+        assertEquals("ISOMETRIC", db.exerciseQueries.selectOverride("bench_press").executeAsOne().modality)
+        assertTrue(GainsDatabase.Schema.version >= 12)
     }
 }

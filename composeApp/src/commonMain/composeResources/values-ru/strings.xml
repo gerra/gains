@@ -58,6 +58,8 @@
     <string name="edit_exercise">Изменить упражнение</string>
     <string name="edit_exercise_name_taken">Уже есть: «%1$s». Выберите другое название или объедините их в настройках.</string>
     <string name="edit_exercise_sets_stay">Записанные подходы сохранят свои цифры.</string>
+    <string name="how_its_logged">Как записывать</string>
+    <string name="logged_as_from_now">Для этой и всех следующих тренировок. Записанные подходы сохранят свои цифры.</string>
     <string name="resume_chevron">Вернуться ›</string>
     <string name="sign_in_headline">Знай, что\nреально растёт.</string>
     <string name="sign_in_blurb">Записывай тренировки или импортируй из Liftoff, Strong, Hevy и любого CSV. Gains покажет, какие упражнения растут, стоят на месте или проседают, — с цифрами.</string>

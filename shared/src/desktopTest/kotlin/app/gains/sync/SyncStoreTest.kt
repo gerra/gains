@@ -130,6 +130,8 @@ class SyncStoreTest {
         a.bodyweight.upsert(BodyweightEntry(LocalDate(2026, 9, 20), 82.4))
         a.settings.setUnit(WeightUnit.LBS)
         a.exercises.upsertAll(listOf(Exercise("my_row", "My Row", "My Row", listOf(MuscleContribution(MuscleGroup.LATS, 1.0)), Modality.WEIGHTED, isDumbbell = true)))
+        a.exercises.setWorkingSetRatio("bench_press", 0.5)
+        a.exercises.setModality(a.exercises.exercises().first { it.id == "abdominal_set" }, Modality.BODYWEIGHT)
 
         val documents = a.store.pendingChanges().map { a.store.load(it) }
         val photos = mapOf(session.id to a.store.photo(session.id)!!)
@@ -142,6 +144,8 @@ class SyncStoreTest {
         assertEquals(82.4, b.bodyweight.observe().first().single().weightKg)
         assertEquals(WeightUnit.LBS, b.settings.observeUnit().first())
         assertTrue(b.exercises.exercises().any { it.id == "my_row" && it.isDumbbell && !it.isBuiltIn })
+        assertEquals(mapOf("bench_press" to 0.5), b.exercises.workingSetRatios())
+        assertEquals(Modality.BODYWEIGHT, b.exercises.exercises().first { it.id == "abdominal_set" }.modality)
         assertEquals(documents.size.toLong(), b.store.cursor())
         // The apply is not an edit: nothing waits to be pushed back.
         assertEquals(emptySet(), b.pending())
@@ -151,6 +155,34 @@ class SyncStoreTest {
         assertEquals(emptyList(), b.sessions.observeRawSessions().first())
         assertNull(b.sessions.photo(session.id))
         assertEquals(emptySet(), b.pending())
+    }
+
+    @Test
+    fun howABuiltInIsLoggedOutlivesTheCatalogueAndItsRatio() = runTest {
+        val d = Device()
+        d.exercises.seedCatalogue()
+        val abs = d.exercises.exercises().first { it.id == "abdominal_set" }
+        assertEquals(Modality.ISOMETRIC, abs.modality)
+
+        assertEquals(Modality.BODYWEIGHT, d.exercises.setModality(abs, Modality.BODYWEIGHT).modality)
+        d.exercises.seedCatalogue()
+        assertEquals(Modality.BODYWEIGHT, d.exercises.observeExercises().first().first { it.id == "abdominal_set" }.modality)
+
+        // The ratio and the modality are kept apart: clearing one leaves the other.
+        d.exercises.setWorkingSetRatio("abdominal_set", 0.7)
+        d.exercises.setWorkingSetRatio("abdominal_set", null)
+        assertEquals(Modality.BODYWEIGHT, d.exercises.exercises().first { it.id == "abdominal_set" }.modality)
+
+        // Back to the catalogue's own way: nothing is left overridden, and the delete syncs.
+        d.exercises.setModality(abs, Modality.ISOMETRIC)
+        assertNull(d.db.exerciseQueries.selectOverride("abdominal_set").executeAsOneOrNull())
+        assertTrue(Triple(SyncKinds.OVERRIDE, "abdominal_set", true) in d.pending())
+
+        // A custom exercise is rewritten instead.
+        d.exercises.upsertAll(listOf(Exercise("my_hold", "My Hold", "My Hold", emptyList(), Modality.WEIGHTED)))
+        d.exercises.setModality(d.exercises.exercises().first { it.id == "my_hold" }, Modality.ISOMETRIC)
+        assertEquals("ISOMETRIC", d.db.exerciseQueries.selectExerciseById("my_hold").executeAsOne().modality)
+        assertNull(d.db.exerciseQueries.selectOverride("my_hold").executeAsOneOrNull())
     }
 
     @Test

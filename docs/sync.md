@@ -248,7 +248,7 @@ Everything the person made, nothing the device decided:
 | The workout's photo | `session_photo` | the session id | |
 | Custom exercises | `exercise` | the exercise id | Built-in exercises (they ship with the app) |
 | Import aliases (raw name → exercise) | `alias` | the normalized raw name | |
-| Working-set ratio overrides | `override` | the exercise id | |
+| Exercise overrides: the working-set ratio and how a lift is logged (`modality`, a built-in's too) | `override` | the exercise id | |
 | Body weight | `bodyweight` | the date | |
 | Custom programs with their days and slots | `program` | the program id | Built-in programs |
 | Weight unit, bar weight, auto warm-ups, goal profile, focus areas, active program, when each program was last started over, the answers to "ease back in?" after a break, onboarding done | `setting` | the setting key | Theme, language, streak reminder, what to be careful with (health stays on the device), the account itself |

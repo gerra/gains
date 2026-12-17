@@ -1,0 +1,2 @@
+-- How a lift's sets are logged can be changed for a built-in too ("Abdominal set" timed, not reps).
+ALTER TABLE exercise_override ADD COLUMN modality TEXT;

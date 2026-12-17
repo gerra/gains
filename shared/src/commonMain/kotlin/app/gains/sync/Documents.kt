@@ -141,8 +141,9 @@ data class ExerciseDoc(
 @Serializable
 data class AliasDoc(val exerciseId: String)
 
+/** What the lifter changed about an exercise: its working-set ratio and how its sets are logged (a [app.gains.domain.Modality] name). */
 @Serializable
-data class OverrideDoc(val workingSetRatio: Double? = null)
+data class OverrideDoc(val workingSetRatio: Double? = null, val modality: String? = null)
 
 @Serializable
 data class BodyweightDoc(val kg: Double)

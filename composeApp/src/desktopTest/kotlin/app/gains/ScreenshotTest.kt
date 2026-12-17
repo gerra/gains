@@ -78,6 +78,7 @@ import app.gains.ui.components.HoldPickerSheet
 import app.gains.ui.components.StreakCard
 import app.gains.ui.screens.ComebackCard
 import app.gains.ui.screens.ExercisePickerSheet
+import app.gains.ui.screens.LoggedAsSheet
 import app.gains.program.Comeback
 import app.gains.ui.theme.GainsTheme
 import app.gains.ui.inject
@@ -529,6 +530,32 @@ class ScreenshotTest {
         onNode(hasText("Done") and hasClickAction()).performClick()
         settle(1_500)
         require(text("Seat on 4, grip a finger wider"))
+        // How a lift is logged changes from its card's menu, a built-in's too: timed holds in place of reps.
+        val options = hasContentDescription("Options for", substring = true) and hasClickAction()
+        scrollIntoView(options)
+        onAllNodes(options).onFirst().performClick()
+        settle()
+        onNode(hasText("How it's logged") and hasClickAction()).performClick()
+        require(text("For this workout and every one after it"))
+        settle(1_000)
+        shot("14d-how-its-logged")
+        onNode(hasText("Isometric") and hasClickAction()).performClick()
+        settle(1_000)
+        onNode(hasText("Done") and hasClickAction()).performClick()
+        settle(1_500)
+        require(hasText("Time"))
+        shot("14e-logged-as-hold")
+        // And back, so the rest of the walk sees the lift as the catalogue has it.
+        scrollIntoView(options)
+        onAllNodes(options).onFirst().performClick()
+        settle()
+        onNode(hasText("How it's logged") and hasClickAction()).performClick()
+        require(text("For this workout and every one after it"))
+        settle(1_000)
+        onNode(hasText("Weighted") and hasClickAction()).performClick()
+        settle(1_000)
+        onNode(hasText("Done") and hasClickAction()).performClick()
+        settle(1_500)
         require(hasText("End") and hasClickAction())
         // Leaving with Back keeps the workout running; every other screen shows it above the tabs.
         onNode(hasContentDescription("Back") and hasClickAction()).performClick()
@@ -822,6 +849,39 @@ class ScreenshotTest {
                 }
             } finally {
                 applyAppLanguage(null)
+            }
+        }
+    }
+
+    /** "How it's logged" on the light theme, then in Russian on the dark one: the walk above shows it dark in English. */
+    @Test
+    fun captureHowItsLogged() {
+        for ((name, dark, language) in listOf(Triple("14h-how-its-logged-light", false, null), Triple("14i-how-its-logged-ru", true, "ru"))) {
+            applyAppLanguage(language)
+            try {
+                runDesktopComposeUiTest(width = 960, height = 1720) {
+                    stopKoin()
+                    initKoin(module {
+                        single<DatabaseDriverFactory> { DesktopDriverFactory(null) }
+                        single<ErrorReporter> { RecordingReporter() }
+                    })
+                    mainClock.autoAdvance = false
+                    val abs = checkNotNull(ExerciseCatalogue.byId("abdominal_set")).copy(isBuiltIn = true)
+                    setContent {
+                        CompositionLocalProvider(LocalDensity provides Density(2f)) {
+                            GainsTheme(darkTheme = dark) {
+                                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                                    LoggedAsSheet(abs, onSaved = {}, onDismiss = {})
+                                }
+                            }
+                        }
+                    }
+                    repeat(90) { mainClock.advanceTimeByFrame() }
+                    ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(outDir, "$name.png"))
+                }
+            } finally {
+                applyAppLanguage(null)
+                stopKoin()
             }
         }
     }
