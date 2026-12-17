@@ -157,7 +157,7 @@ object ExerciseCatalogue {
         ex("pseudo_planche_push_ups", "Pseudo Planche Push Ups", modality = Modality.BODYWEIGHT, primary = listOf(FRONT_DELTS), secondary = listOf(CHEST, TRICEPS))
         ex("handstand_hold", "Handstand Hold", modality = Modality.ISOMETRIC, primary = listOf(FRONT_DELTS), secondary = listOf(TRICEPS, CORE), trainingModality = TrainingModality.SKILL, alias = arrayOf("Handstand", "Wall Handstand", "Wall Handstand Hold", "Handstand Practice"))
         ex("face_to_wall_handstand_45", "Face to wall handstand (45)", modality = Modality.ISOMETRIC, primary = listOf(FRONT_DELTS), secondary = listOf(CORE), trainingModality = TrainingModality.SKILL)
-        ex("abdominal_set", "Abdominal set", modality = Modality.BODYWEIGHT, primary = listOf(CORE))
+        ex("abdominal_set", "Abdominal set", modality = Modality.ISOMETRIC, primary = listOf(CORE))
         ex("wrist_prep", "Wrist prep", modality = Modality.ISOMETRIC, primary = emptyList(), trainingModality = TrainingModality.WARMUP)
         ex("shoulders_prep", "Shoulders prep", modality = Modality.ISOMETRIC, primary = emptyList(), trainingModality = TrainingModality.WARMUP)
         ex("core_prep", "Core prep", modality = Modality.ISOMETRIC, primary = emptyList(), trainingModality = TrainingModality.WARMUP)

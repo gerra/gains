@@ -161,13 +161,18 @@ class ExerciseRepository(
 ) {
     private val q get() = db.exerciseQueries
 
-    fun observeExercises(): Flow<List<Exercise>> = q.selectExercises().asFlow().mapToList(io).map { rows ->
+    /** Every exercise, with how the lifter chose to log it in place of the catalogue's way (see [setModality]). */
+    fun observeExercises(): Flow<List<Exercise>> = combine(
+        q.selectExercises().asFlow().mapToList(io),
+        q.selectOverrides().asFlow().mapToList(io),
+    ) { rows, overrides ->
+        val logged = modalityOverrides(overrides.map { it.exercise_id to it.modality })
         rows.map { r ->
             Exercise(
                 id = r.id,
                 name = r.name,
                 canonicalName = r.canonical_name,
-                modality = Modality.valueOf(r.modality),
+                modality = logged[r.id] ?: Modality.valueOf(r.modality),
                 isDumbbell = r.is_dumbbell != 0L,
                 isBuiltIn = r.is_builtin != 0L,
                 muscleGroups = decodeMuscles(r.muscles),
@@ -187,8 +192,9 @@ class ExerciseRepository(
     }.flowOn(io)
 
     suspend fun exercises(): List<Exercise> = withContext(io) {
+        val logged = modalityOverrides(q.selectOverrides().executeAsList().map { it.exercise_id to it.modality })
         q.selectExercises().executeAsList().map { r ->
-            Exercise(r.id, r.name, r.canonical_name, decodeMuscles(r.muscles), Modality.valueOf(r.modality), r.is_dumbbell != 0L, r.is_builtin != 0L, ProgramCodec.decodeEquipment(r.equipment))
+            Exercise(r.id, r.name, r.canonical_name, decodeMuscles(r.muscles), logged[r.id] ?: Modality.valueOf(r.modality), r.is_dumbbell != 0L, r.is_builtin != 0L, ProgramCodec.decodeEquipment(r.equipment))
         }
     }
 
@@ -245,7 +251,34 @@ class ExerciseRepository(
     suspend fun removeAlias(rawName: String) = withContext(io) { q.deleteAlias(NameNormalizer.normalize(rawName)) }
 
     suspend fun setWorkingSetRatio(exerciseId: String, ratio: Double?) = withContext(io) {
-        if (ratio == null) q.deleteOverride(exerciseId) else q.upsertOverride(exerciseId, ratio)
+        db.transaction {
+            val modality = q.selectOverride(exerciseId).executeAsOneOrNull()?.modality
+            writeOverride(exerciseId, ratio, modality)
+        }
+    }
+
+    /**
+     * Changes how [exercise]'s sets are logged (reps, a timed hold, distance and time), sets already
+     * logged untouched. A custom exercise is rewritten; a built-in keeps the change as an override,
+     * since the catalogue is re-seeded on every launch, and drops it again when [modality] is the
+     * catalogue's own. Returns the exercise as it now reads.
+     */
+    suspend fun setModality(exercise: Exercise, modality: Modality): Exercise = withContext(io) {
+        val builtIn = ExerciseCatalogue.byId(exercise.id)
+        db.transaction {
+            if (exercise.isBuiltIn && builtIn != null) {
+                val ratio = q.selectOverride(exercise.id).executeAsOneOrNull()?.working_set_ratio
+                writeOverride(exercise.id, ratio, modality.takeIf { it != builtIn.modality }?.name)
+            } else {
+                q.updateCustomExercise(exercise.name, exercise.canonicalName, modality.name, if (exercise.isDumbbell) 1L else 0L, encodeMuscles(exercise.muscleGroups), ProgramCodec.encodeEquipment(exercise.equipment), exercise.id)
+            }
+        }
+        exercise.copy(modality = modality)
+    }
+
+    /** One override row; none at all once nothing is overridden, so a cleared ratio or modality syncs as a delete. */
+    private fun writeOverride(exerciseId: String, ratio: Double?, modality: String?) {
+        if (ratio == null && modality == null) q.deleteOverride(exerciseId) else q.upsertOverride(exerciseId, ratio, modality)
     }
 
     /**
@@ -262,6 +295,10 @@ class ExerciseRepository(
     }
 
     companion object {
+        /** exercise id -> how the lifter logs it, skipping names this build does not know. */
+        private fun modalityOverrides(rows: List<Pair<String, String?>>): Map<String, Modality> =
+            rows.mapNotNull { (id, name) -> Modality.entries.firstOrNull { it.name == name }?.let { id to it } }.toMap()
+
         fun encodeMuscles(groups: List<MuscleContribution>): String =
             groups.joinToString(",") { "${it.group.name}:${it.weight}" }
 

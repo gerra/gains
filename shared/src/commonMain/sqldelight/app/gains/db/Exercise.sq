@@ -16,9 +16,13 @@ CREATE TABLE exercise_alias (
   exercise_id TEXT NOT NULL
 );
 
+-- What the lifter changed about an exercise, built-ins included (the catalogue is re-seeded on every
+-- launch, so a built-in's own row cannot hold it): the working-set ratio and how its sets are logged.
 CREATE TABLE exercise_override (
   exercise_id TEXT NOT NULL PRIMARY KEY,
-  working_set_ratio REAL
+  working_set_ratio REAL,
+  -- A Modality name, or null for the exercise's own.
+  modality TEXT
 );
 
 upsertExercise:
@@ -47,10 +51,10 @@ deleteAlias:
 DELETE FROM exercise_alias WHERE raw_name = ?;
 
 selectOverrides:
-SELECT exercise_id, working_set_ratio FROM exercise_override;
+SELECT exercise_id, working_set_ratio, modality FROM exercise_override;
 
 upsertOverride:
-INSERT OR REPLACE INTO exercise_override(exercise_id, working_set_ratio) VALUES (?, ?);
+INSERT OR REPLACE INTO exercise_override(exercise_id, working_set_ratio, modality) VALUES (?, ?, ?);
 
 deleteOverride:
 DELETE FROM exercise_override WHERE exercise_id = ?;
@@ -68,4 +72,4 @@ selectAlias:
 SELECT raw_name, exercise_id FROM exercise_alias WHERE raw_name = ?;
 
 selectOverride:
-SELECT exercise_id, working_set_ratio FROM exercise_override WHERE exercise_id = ?;
+SELECT exercise_id, working_set_ratio, modality FROM exercise_override WHERE exercise_id = ?;

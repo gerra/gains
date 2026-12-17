@@ -150,6 +150,7 @@ Reach for these before writing a new one.
 | A figure that changes | `RollingText` | A plain `Text` |
 | A set's weight, or how long a hold lasted | A cell that opens `WeightPickerSheet` / `HoldPickerSheet`: wheels, with jump chips (plates; ±5 and ±15 s) | A keypad over the set rows |
 | A set's reps, a cardio set's distance and seconds | A `NumberPadField` cell typed on the app's `NumberPad`, never the system keyboard | A text field |
+| How a lift's sets are logged, changed mid-workout | "How it's logged" in the card's ⋯ menu: a `PickerSheet` of `SelectTile`s (Weighted, Bodyweight, Isometric, Cardio, each with its line), applied on the tap; any exercise, built-ins too | A form for a built-in |
 | An exercise in a workout | The workout's exercise card: the exercise's drawing in a 56 dp tile (a tap opens "How to do it"), its name, `Done` (filled) and `Record` pills once earned, then ⋯ and a chevron that folds it to its head | |
 | An offer the lifter answers once (ease back in after a break) | A `GainsCard` above what it changes: a 17 sp title saying what happened ("16 days since your last workout"), a line on what the offer does, then a compact `SecondaryButton` for it and a green `TextButton` to decline, wrapping onto two lines when they don't fit | A dialog in the way of the plan |
 | A lift's note in a workout | The card's note line: a pencil, the workout's own note or, while it has none, the exercise's default note in `onSurfaceVariant`, and a clock (`NotesHistoryIcon`) at its end that opens `ExerciseNotesSheet`: the default note to change, then every note written before, newest first, each under its date | A note field per set, or the default note copied into every workout |
@@ -267,6 +268,11 @@ the same rules, translated to the web:
 ## Log
 
 Newest first. One line per change to the rules, with the reason.
+
+- **2026-12-16** "How it's logged" joins the workout card's ⋯ menu for every exercise, built-ins included: a sheet of
+  `SelectTile`s that switches the card between weight and reps, reps, a timed hold and distance and time, for this
+  workout and every later one (screenshots `14d`, `14e`, `14h`, `14i`). The owner times "Abdominal set", which the catalogue filed as reps,
+  and a built-in had no way to say so. Values the new columns don't show are cleared rather than saved unseen.
 
 - **2026-11-23** A lift keeps a default note ("Seat on 4"), shown muted in its card's note line whenever the
   workout has no note of its own, and a clock at the end of that line opens the lift's notes: the default to
