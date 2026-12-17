@@ -109,7 +109,8 @@ compose.resources {
 // `-Pgains.screenshotDir=<dir>` (relative to the repository root) points it elsewhere.
 tasks.withType<Test>().configureEach {
     // Recording the motion clips (-Pgains.animationDir) saves several hundred frames on top of the screenshots.
-    val minutes = if (project.hasProperty("gains.animationDir")) 25L else 10L
+    // The plain run took 7 to 9.5 minutes on CI's runners by December 2026, too close to the old 10.
+    val minutes = if (project.hasProperty("gains.animationDir")) 25L else 15L
     timeout.set(Duration.ofMinutes(minutes))
     // runDesktopComposeUiTest wraps the test in kotlinx-coroutines-test's runTest, whose default
     // limit is a minute, and ScreenshotTest walks the whole app for several. The task timeout above
